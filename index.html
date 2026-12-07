@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>일랜시아 모바일 칠양모 - 파티사냥 & 커뮤니티</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    .pixel-badge {
+      letter-spacing: -0.02em;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 네비게이션 -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 border-b border-slate-800 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg shadow-amber-500/20">
+          칠
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-amber-300">일랜시아 모바일 칠양모</h1>
+            <span id="dbStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">로컬 모드</span>
+          </div>
+          <p class="text-xs text-slate-400">마을별 파티사냥 모집·동의 시스템 &amp; 모험가 광장</p>
+        </div>
+      </div>
+
+      <!-- 역할 전환 & 공용 DB 설정 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex rounded-lg bg-slate-800 p-1 border border-slate-700 text-xs">
+          <button id="btnRoleLeader" onclick="setRole('leader')" class="px-3 py-1.5 rounded-md font-bold transition bg-amber-500 text-slate-950">
+            👑 파티장 모드 (룬아)
+          </button>
+          <button id="btnRoleMember" onclick="setRole('member')" class="px-3 py-1.5 rounded-md font-semibold text-slate-300 hover:text-white transition">
+            ⚔️ 일반 모험가 모드
+          </button>
+        </div>
+
+        <button onclick="openDbModal()" class="px-3 py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition">
+          🌐 공용 DB 설정
+        </button>
+
+        <button onclick="syncAllData(true)" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition" title="최신 데이터 새로고침">
+          🔄 동기화
+        </button>
+      </div>
+    </div>
+
+    <!-- 일반 모험가 모드 프로필 바 -->
+    <div id="memberProfileBar" class="hidden bg-slate-800/90 border-t border-slate-700/80">
+      <div class="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-3 text-xs">
+        <span class="text-amber-300 font-bold">현재 접속 캐릭터:</span>
+        <input id="memberNameInput" type="text" value="에필로리아" onchange="updateMemberProfile()" placeholder="캐릭터 닉네임"
+          class="bg-slate-900 border border-slate-600 rounded px-2.5 py-1 text-white w-32 focus:outline-none focus:border-amber-400" />
+        <select id="memberJobSelect" onchange="updateMemberProfile()"
+          class="bg-slate-900 border border-slate-600 rounded px-2.5 py-1 text-white focus:outline-none focus:border-amber-400">
+          <option value="검사">검사</option>
+          <option value="무도가">무도가</option>
+          <option value="자객">자객</option>
+          <option value="궁사">궁사</option>
+          <option value="악사">악사</option>
+          <option value="투사">투사</option>
+          <option value="검객">검객</option>
+          <option value="광부/생활">광부/생활</option>
+        </select>
+        <input id="memberSpecInput" type="text" value="어빌 45 / 풀도핑" onchange="updateMemberProfile()" placeholder="어빌리티/스펙 메모"
+          class="bg-slate-900 border border-slate-600 rounded px-2.5 py-1 text-white w-44 focus:outline-none focus:border-amber-400" />
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 탭 메뉴 -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-slate-800 pb-3">
+      <div class="flex gap-2">
+        <button onclick="switchTab('party')" id="tab-party" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold bg-amber-500 text-slate-950 shadow">
+          🛡️ 파티사냥 모집 (<span id="partyCountBadge">0</span>)
+        </button>
+        <button onclick="switchTab('community')" id="tab-community" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">
+          📜 공략·자유 게시판
+        </button>
+        <button onclick="switchTab('trade')" id="tab-trade" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">
+          💰 갈리드 거래소
+        </button>
+      </div>
+
+      <div id="actionButtonArea">
+        <button onclick="openPartyModal()" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition">
+          + 파티 모집 등록
+        </button>
+      </div>
+    </div>
+
+    <!-- [탭 1] 파티사냥 모집 -->
+    <section id="section-party" class="space-y-5">
+      <!-- 마을 & 카테고리 필터 -->
+      <div class="glass-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-400 mr-1">마을 선택:</span>
+          <button onclick="setTownFilter('전체')" class="town-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950" data-town="전체">전체 마을</button>
+          <button onclick="setTownFilter('에필로리아')" class="town-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-town="에필로리아">에필로리아</button>
+          <button onclick="setTownFilter('로랜시아')" class="town-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-town="로랜시아">로랜시아</button>
+          <button onclick="setTownFilter('세르니카')" class="town-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-town="세르니카">세르니카</button>
+          <button onclick="setTownFilter('포프레스네')" class="town-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-town="포프레스네">포프레스네</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold text-slate-400">목적:</span>
+          <select id="categoryFilter" onchange="renderParties()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400">
+            <option value="전체">전체 활동</option>
+            <option value="파티 던전">파티 던전</option>
+            <option value="필드 보스">필드 보스</option>
+            <option value="필드 사냥">필드 사냥</option>
+            <option value="광산·생활 호위">광산·생활 호위</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 파티 카드 리스트 -->
+      <div id="partyListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- [탭 2] 공략·자유 게시판 -->
+    <section id="section-community" class="hidden space-y-4">
+      <div class="flex justify-between items-center">
+        <p class="text-sm text-slate-300">일랜시아 모바일 육성 팁, 루카의 시험 공략 및 자유로운 이야기를 나눠보세요.</p>
+        <button onclick="openPostModal()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+          ✍️ 글쓰기
+        </button>
+      </div>
+      <div id="postListContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- [탭 3] 갈리드 거래소 -->
+    <section id="section-trade" class="hidden space-y-4">
+      <div class="flex justify-between items-center">
+        <p class="text-sm text-slate-300">마을별 장비, 마법서, 생활 재료를 갈리드로 안전하게 거래하세요.</p>
+        <button onclick="openTradeModal()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+          🏷️ 매물 등록
+        </button>
+      </div>
+      <div id="tradeListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- 푸터 -->
+  <footer class="border-t border-slate-800/80 py-5 text-center text-xs text-slate-500">
+    일랜시아 모바일 칠양모 · 파티사냥 모집/동의 커뮤니티 플랫폼
+  </footer>
+
+  <!-- [모달 1] 파티 모집 등록 (최대 20명) -->
+  <div id="partyModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-lg font-extrabold text-amber-300">🛡️ 새 파티사냥 모집 등록</h3>
+        <button onclick="closePartyModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <form onsubmit="createParty(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">모집 제목 *</label>
+          <input id="pTitle" required type="text" placeholder="예: [에필로리아] 지하미궁 3층 릴레이 파티 (악사 우대)"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:border-amber-400 focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">마을 선택</label>
+            <select id="pTown" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white">
+              <option value="에필로리아">에필로리아</option>
+              <option value="로랜시아">로랜시아</option>
+              <option value="세르니카">세르니카</option>
+              <option value="포프레스네">포프레스네</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">사냥 목적</label>
+            <select id="pCategory" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white">
+              <option value="파티 던전">파티 던전</option>
+              <option value="필드 보스">필드 보스</option>
+              <option value="필드 사냥">필드 사냥</option>
+              <option value="광산·생활 호위">광산·생활 호위</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">파티장 닉네임</label>
+            <input id="pLeaderName" required type="text" value="룬아"
+              class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-amber-300 font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">파티장 직업</label>
+            <select id="pLeaderJob" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white">
+              <option value="검사">검사</option>
+              <option value="무도가">무도가</option>
+              <option value="자객">자객</option>
+              <option value="궁사">궁사</option>
+              <option value="악사">악사</option>
+              <option value="투사">투사</option>
+              <option value="검객">검객</option>
+              <option value="광부/생활">광부/생활</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">모집 정원 (최대 20명)</label>
+            <select id="pMaxMembers" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">선호 직업군</label>
+            <input id="pReqJobs" type="text" value="전 직업 환영 / 악사 1필수"
+              class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">인게임 집결지 (승인 시 공개)</label>
+            <input id="pMeetingSpot" required type="text" value="에필로리아 분수대 앞 1채널"
+              class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">비밀 파티 암호 (승인 시 공개)</label>
+            <input id="pSecretCode" required type="text" value="7749"
+              class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-emerald-300 font-mono" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">상세 안내</label>
+          <textarea id="pDesc" rows="2" placeholder="출발 시간, 분배 방식, 최소 어빌리티 조건 등을 적어주세요."
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closePartyModal()" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300">취소</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">모집 등록하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- [모달 2] 공용 DB (Supabase) 설정 -->
+  <div id="dbModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-extrabold text-indigo-300">🌐 공용 데이터베이스 (Supabase) 연결</h3>
+        <button onclick="closeDbModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        다른 사람 화면에서도 내가 쓴 글과 파티 모집·동의 내역이 실시간으로 보이려면 <strong>Supabase 프로젝트 URL</strong>과 <strong>Anon Key</strong>를 입력해 주세요.
+      </p>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Supabase Project URL</label>
+          <input id="sbUrlInput" type="text" placeholder="https://xxxxxxxxxxxx.supabase.co"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Supabase Anon Public Key</label>
+          <input id="sbKeyInput" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+      </div>
+      <div class="flex justify-between items-center pt-2">
+        <button type="button" onclick="disconnectSupabase()" class="text-xs text-rose-400 hover:underline">로컬 모드로 전환</button>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeDbModal()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs">닫기</button>
+          <button type="button" onclick="saveSupabaseConfig()" class="px-4 py-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs">연결 및 동기화</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- [모달 3] 커뮤니티 글쓰기 -->
+  <div id="postModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-extrabold text-amber-300">✍️ 게시글 작성</h3>
+        <button onclick="closePostModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <form onsubmit="createPost(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="postBoard" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <option value="공략/팁">공략/팁</option>
+            <option value="자유수다">자유수다</option>
+            <option value="길드모집">길드모집</option>
+          </select>
+          <select id="postTown" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <option value="에필로리아">에필로리아</option>
+            <option value="로랜시아">로랜시아</option>
+            <option value="세르니카">세르니카</option>
+            <option value="포프레스네">포프레스네</option>
+          </select>
+        </div>
+        <input id="postTitle" required type="text" placeholder="제목을 입력하세요"
+          class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        <textarea id="postContent" required rows="4" placeholder="내용을 입력하세요"
+          class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closePostModal()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold">등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- [모달 4] 거래소 매물 등록 -->
+  <div id="tradeModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-extrabold text-amber-300">🏷️ 갈리드 거래 매물 등록</h3>
+        <button onclick="closeTradeModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <form onsubmit="createTrade(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="tradeType" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <option value="팝니다">팝니다</option>
+            <option value="삽니다">삽니다</option>
+          </select>
+          <select id="tradeTown" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <option value="에필로리아">에필로리아</option>
+            <option value="로랜시아">로랜시아</option>
+            <option value="세르니카">세르니카</option>
+            <option value="포프레스네">포프레스네</option>
+          </select>
+        </div>
+        <input id="tradeItem" required type="text" placeholder="아이템명 (예: 미스릴 검 +5)"
+          class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        <input id="tradePrice" required type="text" placeholder="희망 가격 (예: 150,000 갈리드)"
+          class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        <input id="tradeNote" type="text" placeholder="거래 위치 및 메모 (예: 에필로리아 은행 앞)"
+          class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeTradeModal()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold">매물 등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-800 border border-amber-400/50 text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold"></div>
+
+  <script>
+    // 배포 시 여기에 본인의 Supabase URL과 Anon Key를 직접 입력해 두면 모든 방문자에게 자동 연결됩니다.
+    const DEFAULT_SUPABASE_CONFIG = {
+      url: "",
+      anonKey: ""
+    };
+
+    const STORAGE_KEY = "elancia_chilyangmo_public_v5";
+    const SB_CONFIG_KEY = "elancia_chilyangmo_sb_config_v1";
+
+    let supabaseClient = null;
+    let currentRole = "leader"; // 'leader' (룬아) | 'member'
+    let currentTownFilter = "전체";
+    let memberProfile = {
+      name: "에필로리아",
+      job: "검사",
+      spec: "어빌 45 / 풀도핑"
+    };
+
+    // 초기 상태: 모집 중인 파티 0개
+    let appState = {
+      parties: [],
+      posts: [
+        {
+          id: "post-init-1",
+          board: "공략/팁",
+          town: "에필로리아",
+          author: "룬아",
+          job: "검사",
+          title: "일랜시아 모바일 칠양모 파티 모집 및 동의 시스템 이용 안내",
+          content: "파티 모집 등록 후 신청자가 들어오면 파티장이 스펙을 확인하고 [동의(수락)] 버튼을 눌러 파티원을 확정할 수 있습니다. 승인된 파티원에게만 인게임 집결지와 비밀 암호가 공개됩니다!",
+          likes: 5,
+          comments: [],
+          created_at: new Date().toISOString()
+        }
+      ],
+      trades: []
+    };
+
+    const TOWN_COLORS = {
+      "에필로리아": "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+      "로랜시아": "bg-amber-500/20 text-amber-300 border-amber-500/30",
+      "세르니카": "bg-sky-500/20 text-sky-300 border-sky-500/30",
+      "포프레스네": "bg-purple-500/20 text-purple-300 border-purple-500/30"
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function initMaxMemberOptions() {
+      const select = document.getElementById("pMaxMembers");
+      select.innerHTML = "";
+      for (let i = 2; i <= 20; i++) {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = `${i}명` + (i === 6 ? " (기본)" : i === 20 ? " (최대)" : "");
+        if (i === 6) opt.selected = true;
+        select.appendChild(opt);
+      }
+    }
+
+    function getSupabaseConfig() {
+      const saved = localStorage.getItem(SB_CONFIG_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed.url && parsed.anonKey) return parsed;
+        } catch (e) {}
+      }
+      if (DEFAULT_SUPABASE_CONFIG.url && DEFAULT_SUPABASE_CONFIG.anonKey) {
+        return DEFAULT_SUPABASE_CONFIG;
+      }
+      return null;
+    }
+
+    function initSupabase() {
+      const cfg = getSupabaseConfig();
+      const badge = document.getElementById("dbStatusBadge");
+      if (cfg && window.supabase) {
+        try {
+          supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+          badge.textContent = "🌐 공용 DB 연결됨";
+          badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold";
+          return true;
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      supabaseClient = null;
+      badge.textContent = "로컬 브라우저 저장";
+      badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700";
+      return false;
+    }
+
+    function loadLocalState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          appState.parties = Array.isArray(parsed.parties) ? parsed.parties : [];
+          appState.posts = Array.isArray(parsed.posts) ? parsed.posts : appState.posts;
+          appState.trades = Array.isArray(parsed.trades) ? parsed.trades : [];
+        } catch (e) {}
+      }
+    }
+
+    function saveLocalState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    async function syncAllData(notify = false) {
+      if (!supabaseClient) {
+        loadLocalState();
+        renderAll();
+        if (notify) showToast("로컬 저장소 데이터를 불러왔습니다.");
+        return;
+      }
+
+      try {
+        const [pRes, postRes, tradeRes] = await Promise.all([
+          supabaseClient.from("parties").select("*").order("created_at", { ascending: false }),
+          supabaseClient.from("posts").select("*").order("created_at", { ascending: false }),
+          supabaseClient.from("trades").select("*").order("created_at", { ascending: false })
+        ]);
+
+        if (pRes.error) throw pRes.error;
+        appState.parties = pRes.data || [];
+        if (!postRes.error && postRes.data) appState.posts = postRes.data;
+        if (!tradeRes.error && tradeRes.data) appState.trades = tradeRes.data;
+
+        saveLocalState();
+        renderAll();
+        if (notify) showToast("공용 데이터베이스와 최신 상태로 동기화되었습니다.");
+      } catch (err) {
+        console.error(err);
+        if (notify) showToast("DB 동기화 중 오류가 발생했습니다. 테이블 설정을 확인해 주세요.");
+      }
+    }
+
+    function setRole(role) {
+      currentRole = role;
+      const btnLeader = document.getElementById("btnRoleLeader");
+      const btnMember = document.getElementById("btnRoleMember");
+      const profileBar = document.getElementById("memberProfileBar");
+
+      if (role === "leader") {
+        btnLeader.className = "px-3 py-1.5 rounded-md font-bold transition bg-amber-500 text-slate-950";
+        btnMember.className = "px-3 py-1.5 rounded-md font-semibold text-slate-300 hover:text-white transition";
+        profileBar.classList.add("hidden");
+      } else {
+        btnMember.className = "px-3 py-1.5 rounded-md font-bold transition bg-sky-500 text-slate-950";
+        btnLeader.className = "px-3 py-1.5 rounded-md font-semibold text-slate-300 hover:text-white transition";
+        profileBar.classList.remove("hidden");
+      }
+      renderParties();
+    }
+
+    function updateMemberProfile() {
+      memberProfile.name = document.getElementById("memberNameInput").value.trim() || "모험가";
+      memberProfile.job = document.getElementById("memberJobSelect").value;
+      memberProfile.spec = document.getElementById("memberSpecInput").value.trim() || "스펙 미기재";
+      renderParties();
+    }
+
+    function switchTab(tab) {
+      ["party", "community", "trade"].forEach(t => {
+        document.getElementById(`section-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = "tab-btn px-4 py-2 rounded-lg text-sm font-bold bg-amber-500 text-slate-950 shadow";
+        } else {
+          btn.className = "tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700";
+        }
+      });
+    }
+
+    function setTownFilter(town) {
+      currentTownFilter = town;
+      document.querySelectorAll(".town-filter-btn").forEach(btn => {
+        if (btn.dataset.town === town) {
+          btn.className = "town-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950";
+        } else {
+          btn.className = "town-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700";
+        }
+      });
+      renderParties();
+    }
+
+    // 파티 생성
+    async function createParty(e) {
+      e.preventDefault();
+      const newParty = {
+        id: "party-" + Date.now(),
+        title: document.getElementById("pTitle").value.trim(),
+        town: document.getElementById("pTown").value,
+        category: document.getElementById("pCategory").value,
+        leader_name: document.getElementById("pLeaderName").value.trim() || "룬아",
+        leader_job: document.getElementById("pLeaderJob").value,
+        max_members: parseInt(document.getElementById("pMaxMembers").value, 10) || 6,
+        required_jobs: document.getElementById("pReqJobs").value.trim() || "제한 없음",
+        meeting_spot: document.getElementById("pMeetingSpot").value.trim(),
+        secret_code: document.getElementById("pSecretCode").value.trim(),
+        description: document.getElementById("pDesc").value.trim(),
+        status: "모집중",
+        applicants: [],
+        created_at: new Date().toISOString()
+      };
+
+      appState.parties.unshift(newParty);
+      saveLocalState();
+      if (supabaseClient) {
+        await supabaseClient.from("parties").insert([newParty]);
+      }
+      closePartyModal();
+      e.target.reset();
+      document.getElementById("pLeaderName").value = "룬아";
+      document.getElementById("pMaxMembers").value = "6";
+      renderAll();
+      showToast("새 파티 모집 공고가 등록되었습니다!");
+    }
+
+    // 일반 모험가 참가 신청
+    async function applyToParty(partyId) {
+      const party = appState.parties.find(p => p.id === partyId);
+      if (!party) return;
+
+      const existing = (party.applicants || []).find(a => a.name === memberProfile.name);
+      if (existing) {
+        showToast("이미 신청한 파티입니다.");
+        return;
+      }
+
+      const applicant = {
+        id: "app-" + Date.now(),
+        name: memberProfile.name,
+        job: memberProfile.job,
+        spec: memberProfile.spec,
+        status: "pending", // pending | approved | rejected
+        appliedAt: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+      };
+
+      party.applicants = [...(party.applicants || []), applicant];
+      saveLocalState();
+      if (supabaseClient) {
+        await supabaseClient.from("parties").update({ applicants: party.applicants }).eq("id", party.id);
+      }
+      renderParties();
+      showToast(`[${memberProfile.name}] 파티 참가 신청이 완료되었습니다. 파티장 동의를 기다려주세요.`);
+    }
+
+    // 파티장 동의(수락) 또는 거절
+    async function decideApplicant(partyId, applicantId, decision) {
+      const party = appState.parties.find(p => p.id === partyId);
+      if (!party) return;
+
+      const approvedCount = (party.applicants || []).filter(a => a.status === "approved").length + 1; // 파티장 포함
+      if (decision === "approved" && approvedCount >= party.max_members) {
+        showToast("이미 모집 정원이 가득 찼습니다.");
+        return;
+      }
+
+      party.applicants = (party.applicants || []).map(a =>
+        a.id === applicantId ? { ...a, status: decision } : a
+      );
+
+      const newApprovedTotal = party.applicants.filter(a => a.status === "approved").length + 1;
+      party.status = newApprovedTotal >= party.max_members ? "모집완료" : "모집중";
+
+      saveLocalState();
+      if (supabaseClient) {
+        await supabaseClient.from("parties").update({
+          applicants: party.applicants,
+          status: party.status
+        }).eq("id", party.id);
+      }
+      renderParties();
+      showToast(decision === "approved" ? "파티 참가에 동의(수락)했습니다!" : "참가 신청을 거절했습니다.");
+    }
+
+    // 파티장 정원 조절 (2~20명)
+    async function adjustMaxMembers(partyId, delta) {
+      const party = appState.parties.find(p => p.id === partyId);
+      if (!party) return;
+
+      const currentMembers = (party.applicants || []).filter(a => a.status === "approved").length + 1;
+      const nextMax = party.max_members + delta;
+      if (nextMax < Math.max(2, currentMembers) || nextMax > 20) {
+        showToast("정원은 현재 인원 이상, 최대 20명까지만 설정할 수 있습니다.");
+        return;
+      }
+
+      party.max_members = nextMax;
+      party.status = currentMembers >= party.max_members ? "모집완료" : "모집중";
+
+      saveLocalState();
+      if (supabaseClient) {
+        await supabaseClient.from("parties").update({
+          max_members: party.max_members,
+          status: party.status
+        }).eq("id", party.id);
+      }
+      renderParties();
+    }
+
+    // 파티 삭제
+    async function deleteParty(partyId) {
+      appState.parties = appState.parties.filter(p => p.id !== partyId);
+      saveLocalState();
+      if (supabaseClient) {
+        await supabaseClient.from("parties").delete().eq("id", partyId);
+      }
+      renderAll();
+      showToast("파티 모집 글이 삭제되었습니다.");
+    }
+
+    function copyText(text) {
+      navigator.clipboard?.writeText(text);
+      showToast(`복사 완료: ${text}`);
+    }
+
+    function renderParties() {
+      const container = document.getElementById("partyListContainer");
+      const catFilter = document.getElementById("categoryFilter").value;
+
+      const filtered = appState.parties.filter(p => {
+        const matchTown = currentTownFilter === "전체" || p.town === currentTownFilter;
+        const matchCat = catFilter === "전체" || p.category === catFilter;
+        return matchTown && matchCat;
+      });
+
+      document.getElementById("partyCountBadge").textContent = appState.parties.length;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full glass-card rounded-2xl p-12 text-center space-y-3">
+            <div class="text-4xl">⛺</div>
+            <h3 class="text-base font-bold text-slate-200">현재 모집 중인 파티가 없습니다</h3>
+            <p class="text-xs text-slate-400">우측 상단의 <strong>[+ 파티 모집 등록]</strong> 버튼을 눌러 파티장 '룬아' 이름으로 첫 파티를 열어보세요!</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(party => {
+        const applicants = party.applicants || [];
+        const approvedList = applicants.filter(a => a.status === "approved");
+        const pendingList = applicants.filter(a => a.status === "pending");
+        const currentCount = 1 + approvedList.length;
+        const isFull = currentCount >= party.max_members;
+
+        const myApp = applicants.find(a => a.name === memberProfile.name);
+        const canSeeSecret = currentRole === "leader" || (myApp && myApp.status === "approved");
+        const townBadge = TOWN_COLORS[party.town] || "bg-slate-700 text-slate-200 border-slate-600";
+
+        return `
+          <article class="glass-card rounded-2xl p-5 flex flex-col justify-between space-y-4 border border-slate-700/80 hover:border-amber-500/40 transition">
+            <div class="space-y-3">
+              <!-- 상단 배지 -->
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${townBadge}">${party.town}</span>
+                  <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">${party.category}</span>
+                  <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold ${isFull ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">
+                    ${isFull ? '모집완료' : '모집중'} (${currentCount}/${party.max_members}명)
+                  </span>
+                </div>
+                ${currentRole === "leader" ? `
+                  <button onclick="deleteParty('${party.id}')" class="text-xs text-rose-400 hover:text-rose-300 font-semibold px-2 py-1 rounded bg-rose-500/10">
+                    삭제
+                  </button>
+                ` : ""}
+              </div>
+
+              <!-- 제목 & 파티장 -->
+              <div>
+                <h3 class="text-base font-extrabold text-white leading-snug">${party.title}</h3>
+                <p class="text-xs text-slate-400 mt-1">
+                  👑 파티장: <strong class="text-amber-300">${party.leader_name}</strong> (${party.leader_job}) · 조건: ${party.required_jobs}
+                </p>
+                ${party.description ? `<p class="text-xs text-slate-300 mt-2 bg-slate-900/60 p-2.5 rounded-lg">${party.description}</p>` : ""}
+              </div>
+
+              <!-- 확정 파티원 슬롯 -->
+              <div class="bg-slate-900/70 rounded-xl p-3 space-y-2 border border-slate-800">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-300">확정 파티원 (${currentCount} / ${party.max_members}명)</span>
+                  ${currentRole === "leader" ? `
+                    <div class="flex items-center gap-1">
+                      <span class="text-[11px] text-slate-400">정원조절:</span>
+                      <button onclick="adjustMaxMembers('${party.id}', -1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">-</button>
+                      <button onclick="adjustMaxMembers('${party.id}', 1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">+</button>
+                    </div>
+                  ` : ""}
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-bold">
+                    👑 ${party.leader_name} (${party.leader_job})
+                  </span>
+                  ${approvedList.map(m => `
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs font-semibold">
+                      ✅ ${m.name} (${m.job})
+                    </span>
+                  `).join("")}
+                </div>
+              </div>
+
+              <!-- 비밀 집결지 & 파티 암호 (동의 완료 시 공개) -->
+              <div class="rounded-xl p-3 border ${canSeeSecret ? 'bg-emerald-950/30 border-emerald-500/40' : 'bg-slate-900/50 border-slate-800'}">
+                ${canSeeSecret ? `
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div class="text-emerald-300 font-bold">🔓 파티 승인 완료 · 비밀 정보 공개</div>
+                      <div class="text-slate-200 mt-1">📍 집결지: <strong>${party.meeting_spot}</strong></div>
+                      <div class="text-slate-200">🔑 파티 암호: <strong class="font-mono text-amber-300">${party.secret_code}</strong></div>
+                    </div>
+                    <button onclick="copyText('${party.secret_code}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs shrink-0">
+                      암호 복사
+                    </button>
+                  </div>
+                ` : `
+                  <div class="text-xs text-slate-400 flex items-center gap-2">
+                    <span>🔒</span>
+                    <span>인게임 집결지 및 비밀 파티 암호는 <strong>파티장 동의(수락)</strong> 후 공개됩니다.</span>
+                  </div>
+                `}
+              </div>
+
+              <!-- 파티장 모드: 신청 대기열 동의/거절 관리 -->
+              ${currentRole === "leader" ? `
+                <div class="space-y-2 pt-1">
+                  <div class="text-xs font-bold text-amber-300">
+                    📩 참가 신청 대기열 (${pendingList.length}명)
+                  </div>
+                  ${pendingList.length === 0 ? `
+                    <p class="text-xs text-slate-500 bg-slate-900/40 rounded-lg px-3 py-2">대기 중인 신청자가 없습니다.</p>
+                  ` : pendingList.map(app => `
+                    <div class="flex items-center justify-between gap-2 bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-2 text-xs">
+                      <div>
+                        <div class="font-bold text-white">${app.name} <span class="text-amber-300">(${app.job})</span></div>
+                        <div class="text-[11px] text-slate-400">${app.spec} · ${app.appliedAt}</div>
+                      </div>
+                      <div class="flex gap-1.5">
+                        <button onclick="decideApplicant('${party.id}', '${app.id}', 'approved')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">
+                          동의(수락)
+                        </button>
+                        <button onclick="decideApplicant('${party.id}', '${app.id}', 'rejected')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold">
+                          거절
+                        </button>
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+              ` : ""}
+            </div>
+
+            <!-- 일반 모험가 모드: 하단 신청 버튼 -->
+            ${currentRole === "member" ? `
+              <div class="pt-2 border-t border-slate-800">
+                ${!myApp ? `
+                  <button onclick="applyToParty('${party.id}')" ${isFull ? "disabled" : ""}
+                    class="w-full py-2.5 rounded-xl font-extrabold text-xs transition ${isFull ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-sky-500 hover:bg-sky-400 text-slate-950'}">
+                    ${isFull ? '모집 정원이 마감되었습니다' : `⚔️ [${memberProfile.name} / ${memberProfile.job}] 파티 참가 신청하기`}
+                  </button>
+                ` : myApp.status === "pending" ? `
+                  <div class="w-full py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-center text-xs font-bold">
+                    ⏳ 파티장(${party.leader_name})님의 동의를 기다리는 중입니다...
+                  </div>
+                ` : myApp.status === "approved" ? `
+                  <div class="w-full py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-center text-xs font-bold">
+                    🎉 파티장 동의 완료! 위 비밀 암호로 파티에 합류하세요.
+                  </div>
+                ` : `
+                  <div class="w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-center text-xs font-bold">
+                    ❌ 파티장이 참가 요청을 거절했습니다.
+                  </div>
+                `}
+              </div>
+            ` : ""}
+          </article>
+        `;
+      }).join("");
+    }
+
+    // 커뮤니티 게시글
+    async function createPost(e) {
+      e.preventDefault();
+      const authorName = currentRole === "leader" ? "룬아" : memberProfile.name;
+      const authorJob = currentRole === "leader" ? "검사" : memberProfile.job;
+      const newPost = {
+        id: "post-" + Date.now(),
+        board: document.getElementById("postBoard").value,
+        town: document.getElementById("postTown").value,
+        author: authorName,
+        job: authorJob,
+        title: document.getElementById("postTitle").value.trim(),
+        content: document.getElementById("postContent").value.trim(),
+        likes: 0,
+        comments: [],
+        created_at: new Date().toISOString()
+      };
+      appState.posts.unshift(newPost);
+      saveLocalState();
+      if (supabaseClient) {
+        await supabaseClient.from("posts").insert([newPost]);
+      }
+      closePostModal();
+      e.target.reset();
+      renderPosts();
+      showToast("게시글이 등록되었습니다.");
+    }
+
+    function renderPosts() {
+      const container = document.getElementById("postListContainer");
+      if (appState.posts.length === 0) {
+        container.innerHTML = `<div class="glass-card rounded-xl p-8 text-center text-xs text-slate-400">등록된 게시글이 없습니다.</div>`;
+        return;
+      }
+      container.innerHTML = appState.posts.map(post => `
+        <div class="glass-card rounded-xl p-4 space-y-2">
+          <div class="flex items-center gap-2 text-xs">
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">${post.board}</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">${post.town}</span>
+            <span class="text-slate-400">작성자: <strong class="text-slate-200">${post.author}</strong> (${post.job})</span>
+          </div>
+          <h4 class="text-sm font-bold text-white">${post.title}</h4>
+          <p class="text-xs text-slate-300 leading-relaxed whitespace-pre-line">${post.content}</p>
+        </div>
+      `).join("");
+    }
+
+    // 거래소 매물
+    async function createTrade(e) {
+      e.preventDefault();
+      const sellerName = currentRole === "leader" ? "룬아" : memberProfile.name;
+      const newTrade = {
+        id: "trade-" + Date.now(),
+        type: document.getElementById("tradeType").value,
+        town: document.getElementById("tradeTown").value,
+        seller: sellerName,
+        item_name: document.getElementById("tradeItem").value.trim(),
+        price: document.getElementById("tradePrice").value.trim(),
+        note: document.getElementById("tradeNote").value.trim(),
+        created_at: new Date().toISOString()
+      };
+      appState.trades.unshift(newTrade);
+      saveLocalState();
+      if (supabaseClient) {
+        await supabaseClient.from("trades").insert([newTrade]);
+      }
+      closeTradeModal();
+      e.target.reset();
+      renderTrades();
+      showToast("거래소 매물이 등록되었습니다.");
+    }
+
+    function renderTrades() {
+      const container = document.getElementById("tradeListContainer");
+      if (appState.trades.length === 0) {
+        container.innerHTML = `<div class="col-span-full glass-card rounded-xl p-8 text-center text-xs text-slate-400">등록된 거래 매물이 없습니다.</div>`;
+        return;
+      }
+      container.innerHTML = appState.trades.map(t => `
+        <div class="glass-card rounded-xl p-4 flex items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded font-bold ${t.type === '팝니다' ? 'bg-sky-500/20 text-sky-300' : 'bg-rose-500/20 text-rose-300'}">${t.type}</span>
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">${t.town}</span>
+              <span class="text-slate-400">${t.seller}</span>
+            </div>
+            <div class="text-sm font-bold text-white">${t.item_name}</div>
+            <div class="text-xs font-extrabold text-amber-300">${t.price}</div>
+            ${t.note ? `<div class="text-[11px] text-slate-400">${t.note}</div>` : ""}
+          </div>
+          <button onclick="copyText('/귓속말 ${t.seller} 안녕하세요, [${t.item_name}] 거래 문의드립니다.')" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 shrink-0">
+            귓속말 복사
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function renderAll() {
+      renderParties();
+      renderPosts();
+      renderTrades();
+    }
+
+    // 모달 제어
+    function openPartyModal() { document.getElementById("partyModal").classList.remove("hidden"); }
+    function closePartyModal() { document.getElementById("partyModal").classList.add("hidden"); }
+    function openPostModal() { document.getElementById("postModal").classList.remove("hidden"); }
+    function closePostModal() { document.getElementById("postModal").classList.add("hidden"); }
+    function openTradeModal() { document.getElementById("tradeModal").classList.remove("hidden"); }
+    function closeTradeModal() { document.getElementById("tradeModal").classList.add("hidden"); }
+
+    function openDbModal() {
+      const cfg = getSupabaseConfig();
+      if (cfg) {
+        document.getElementById("sbUrlInput").value = cfg.url;
+        document.getElementById("sbKeyInput").value = cfg.anonKey;
+      }
+      document.getElementById("dbModal").classList.remove("hidden");
+    }
+    function closeDbModal() { document.getElementById("dbModal").classList.add("hidden"); }
+
+    async function saveSupabaseConfig() {
+      const url = document.getElementById("sbUrlInput").value.trim();
+      const anonKey = document.getElementById("sbKeyInput").value.trim();
+      if (!url || !anonKey) {
+        showToast("Supabase URL과 Anon Key를 모두 입력해 주세요.");
+        return;
+      }
+      localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, anonKey }));
+      initSupabase();
+      closeDbModal();
+      await syncAllData(true);
+    }
+
+    function disconnectSupabase() {
+      localStorage.removeItem(SB_CONFIG_KEY);
+      initSupabase();
+      closeDbModal();
+      syncAllData(true);
+    }
+
+    // 초기화 실행
+    window.addEventListener("DOMContentLoaded", async () => {
+      initMaxMemberOptions();
+      loadLocalState();
+      initSupabase();
+      await syncAllData(false);
+    });
+  </script>
+</body>
+</html>
